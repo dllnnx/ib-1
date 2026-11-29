@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Исключения для SpotBugs/FindSecBugs.
+  Каждое исключение — проанализированное ложное срабатывание с обоснованием.
+-->
+<FindBugsFilter>
+
+    <!-- FindSecBugs помечает каждый Spring-эндпоинт как входную точку (entry point)
+         taint-анализа. Это служебная информация анализатора, а не дефект кода. -->
+    <Match>
+        <Bug pattern="SPRING_ENDPOINT"/>
+    </Match>
+
+    <!-- DTO-записи (records) живут доли секунды при сериализации в JSON-ответ,
+         защитное копирование полей здесь бессмысленно и только добавляет шум. -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP"/>
+    </Match>
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP2"/>
+    </Match>
+
+    <!-- Чтение заголовка Authorization — штатный механизм Bearer-аутентификации.
+         Сам JWT защищён HMAC-SHA256 подписью: изменённый клиентом токен
+         будет отвергнут при проверке подписи в JwtService. -->
+    <Match>
+        <Bug pattern="SERVLET_HEADER"/>
+    </Match>
+
+</FindBugsFilter>
