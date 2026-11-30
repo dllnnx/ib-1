@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+
+    <!-- CVE-2026-133325 (CVSS 9.8): неаутентифицированный узел может присоединиться
+         к кластеру Tomcat, если кластер настроен на TLS 1.3 + TLS-PSK. Затронута
+         только 11.0.28–11.0.29 (регрессия); исправление — в 11.0.30, которая на
+         01.12.2026 ещё не выпущена, а 11.0.27 и старше содержат более серьёзные
+         неисправленные CVE. В проекте встроенный Tomcat работает без кластера
+         (элемента <Cluster> в конфигурации нет), уязвимый код не используется.
+         Удалить запись, когда выйдет Tomcat 11.0.30 и tomcat.version будет поднята. -->
+    <suppress>
+        <notes>
+            False positive: Tomcat cluster membership over TLS 1.3 + TLS-PSK is not configured;
+            embedded Tomcat runs standalone without a Cluster. Re-evaluate on Tomcat 11.0.30.
+        </notes>
+        <gav regex="true">^org\.apache\.tomcat\.embed:tomcat-embed-core:11\.0\.29(:.*)?$</gav>
+        <cve>CVE-2026-133325</cve>
+    </suppress>
+
+</suppressions>

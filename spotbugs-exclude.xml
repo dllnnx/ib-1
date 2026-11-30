@@ -1,8 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!--
-  Исключения для SpotBugs/FindSecBugs.
-  Каждое исключение — проанализированное ложное срабатывание с обоснованием.
--->
 <FindBugsFilter>
 
     <!-- FindSecBugs помечает каждый Spring-эндпоинт как входную точку (entry point)
@@ -25,6 +21,17 @@
          будет отвергнут при проверке подписи в JwtService. -->
     <Match>
         <Bug pattern="SERVLET_HEADER"/>
+    </Match>
+
+    <!-- Метод securityFilterChain объявляет throws Exception, потому что
+         HttpSecurity.build() бросает проверяемое Exception (остальные методы DSL
+         в Spring Security 7 исключений не объявляют). Это канонический способ
+         описания SecurityFilterChain; исключение возможно только при старте
+         приложения и означает ошибку конфигурации. Конкретнее тип указать нельзя. -->
+    <Match>
+        <Class name="com.example.secureapi.config.SecurityConfig"/>
+        <Method name="securityFilterChain"/>
+        <Bug pattern="THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION"/>
     </Match>
 
 </FindBugsFilter>
