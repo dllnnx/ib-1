@@ -111,7 +111,11 @@
                 <version>12.1.3</version>
                 <configuration>
                     <failBuildOnCVSS>7</failBuildOnCVSS>
-                    <failOnError>false</failOnError>
+                    <!-- failOnError не переопределяется (по умолчанию true): если проверку не удалось
+                         выполнить (например, не скачалась база NVD), сборка падает, а не проходит без отчёта -->
+                    <!-- Sonatype OSS Index без учётных данных отвечает 401 на каждую зависимость,
+                         поэтому отключён: уязвимости ищутся по базе NVD -->
+                    <ossindexAnalyzerEnabled>false</ossindexAnalyzerEnabled>
                     <!-- Обоснованные подавления: CVE, не применимые к проекту -->
                     <suppressionFiles>
                         <suppressionFile>dependency-check-suppressions.xml</suppressionFile>

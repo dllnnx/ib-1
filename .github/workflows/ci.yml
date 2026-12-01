@@ -17,10 +17,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -35,10 +35,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -52,7 +52,7 @@ jobs:
 
       - name: Upload SpotBugs report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: spotbugs-report
           path: |
@@ -64,45 +64,59 @@ jobs:
   sca:
     name: SCA — OWASP Dependency-Check
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # Анонимная полная загрузка NVD занимает ~40 минут; запас нужен, чтобы не терять её при таймауте
+    timeout-minutes: 90
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
           cache: maven
 
       # Кэшируем локальную базу NVD, чтобы не скачивать её заново при каждом запуске
-      - name: Cache NVD database
-        uses: actions/cache@v4
+      - name: Restore NVD database cache
+        id: nvd-cache
+        uses: actions/cache/restore@v6
         with:
           path: ~/dependency-check-data
-          key: dependency-check-nvd-${{ github.run_id }}
+          key: dependency-check-nvd-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: dependency-check-nvd-
 
+      # Ключ NVD API (секрет NVD_API_KEY) передаётся через переменную окружения, а не в командной
+      # строке — так рекомендует сам плагин (GHSA-qqhq-8r2c-c3f5). Без ключа — анонимный режим.
       - name: Run dependency check
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
         run: |
           if [ -n "$NVD_API_KEY" ]; then
             echo "Using NVD API key"
-            mvn -B org.owasp:dependency-check-maven:check \
-              -DnvdApiKey="$NVD_API_KEY" \
-              -DdataDirectory="$HOME/dependency-check-data"
           else
             echo "NVD_API_KEY is not set — anonymous mode (slow on the first run)"
-            mvn -B org.owasp:dependency-check-maven:check \
-              -DdataDirectory="$HOME/dependency-check-data"
           fi
+          mvn -B org.owasp:dependency-check-maven:check \
+            -DnvdApiKeyEnvironmentVariable=NVD_API_KEY \
+            -DdataDirectory="$HOME/dependency-check-data"
 
+      # База сохраняется и тогда, когда сборка провалена по CVSS-порогу, иначе полная загрузка NVD
+      # повторяется при каждом прогоне. Сохраняем только после завершившегося анализа — по наличию отчёта.
+      - name: Save NVD database cache
+        if: ${{ !cancelled() && github.event_name == 'push' && hashFiles('target/dependency-check-report.json') != '' && steps.nvd-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/dependency-check-data
+          key: ${{ steps.nvd-cache.outputs.cache-primary-key }}
+
+      # Отчёт обязателен: если его нет — проверка не выполнилась, и это ошибка, а не предупреждение
       - name: Upload Dependency-Check report
-        if: always()
-        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
         with:
           name: dependency-check-report
-          path: target/dependency-check-report.html
-          if-no-files-found: warn
+          path: |
+            target/dependency-check-report.html
+            target/dependency-check-report.json
+          if-no-files-found: error
